@@ -1,0 +1,24 @@
+{
+  "project": {
+    "owner": "your-org",
+    "number": 1,
+    "view": 1,
+    "title": "Owners Board"
+  },
+  "refreshSeconds": 60,
+  "othersTitle": "Others",
+  "columns": [
+    {
+      "login": "alice",
+      "title": "Alice"
+    },
+    {
+      "login": "bob",
+      "title": "Bob"
+    },
+    {
+      "login": "carol",
+      "title": "Carol"
+    }
+  ]
+}

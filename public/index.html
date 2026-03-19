@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Owners Board</title>
+    <link rel="stylesheet" href="/vendor/github-snapshot/dark.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/primer-primitives.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/primer.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/global.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/github.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/orgs.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/memex.css" />
+    <link rel="stylesheet" href="/vendor/github-snapshot/primer-react.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body data-color-mode="dark" data-light-theme="light" data-dark-theme="dark">
+    <div
+      class="BaseStyles"
+      data-portal-root="true"
+      data-color-mode="dark"
+      data-light-theme="light"
+      data-dark-theme="dark"
+      style="display: contents;"
+    >
+      <div class="page-shell">
+        <header class="topbar" role="navigation" aria-label="Project">
+          <div class="memex-title-module__Box__XImSU">
+            <svg
+              aria-hidden="true"
+              focusable="false"
+              class="octicon octicon-lock memex-title-module__Octicon__Md1hq"
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              fill="currentColor"
+              display="inline-block"
+              overflow="visible"
+              style="vertical-align: text-bottom;"
+            >
+              <path
+                d="M4 4a4 4 0 0 1 8 0v2h.25c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 12.25 15h-8.5A1.75 1.75 0 0 1 2 13.25v-5.5C2 6.784 2.784 6 3.75 6H4Zm8.25 3.5h-8.5a.25.25 0 0 0-.25.25v5.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25ZM10.5 6V4a2.5 2.5 0 1 0-5 0v2Z"
+              ></path>
+            </svg>
+            <h1 id="board-title" class="memex-title-module__SanitizedHtml__Cy3zR prc-Text-Text-9mHv3">
+              Owners Board
+            </h1>
+          </div>
+          <div class="toolbar">
+            <a
+              id="github-board-link"
+              class="prc-Button-ButtonBase-9n-Xk"
+              data-loading="false"
+              data-size="medium"
+              data-variant="default"
+              href="https://github.com/orgs/tenstorrent/projects/198/views/1"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span data-component="buttonContent" data-align="center" class="prc-Button-ButtonContent-Iohp5">
+                <span data-component="text" class="prc-Button-Label-FWkx3">Open GitHub Board</span>
+              </span>
+            </a>
+            <button
+              id="refresh-button"
+              class="prc-Button-ButtonBase-9n-Xk"
+              data-loading="false"
+              data-size="medium"
+              data-variant="primary"
+              type="button"
+            >
+              <span data-component="buttonContent" data-align="center" class="prc-Button-ButtonContent-Iohp5">
+                <span data-component="text" class="prc-Button-Label-FWkx3">Refresh</span>
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <p id="board-meta" class="project-meta prc-Text-Text-9mHv3">Loading project data...</p>
+        <div id="banner" class="banner" hidden></div>
+        <main id="board" class="board" aria-live="polite"></main>
+      </div>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
