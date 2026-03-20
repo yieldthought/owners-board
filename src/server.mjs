@@ -568,10 +568,13 @@ function normalizeItem(node, context) {
   const number = typeof content?.number === "number" ? content.number : null;
   const title = String(content?.title || "Untitled draft");
   const sourceUrl = content?.url || null;
-  const matchingAssignee = assignees
-    .map((assignee) => assignee.login.toLowerCase())
-    .find((login) => columnOrder.has(login));
-  const columnId = matchingAssignee || "others";
+  const matchedColumnIds = [
+    ...new Set(
+      assignees
+        .map((assignee) => assignee.login.toLowerCase())
+        .filter((login) => columnOrder.has(login)),
+    ),
+  ];
   const boardUrl = buildItemUrl({
     projectViewUrl,
     databaseId: node.databaseId,
@@ -583,9 +586,9 @@ function normalizeItem(node, context) {
     id: node.id,
     databaseId: node.databaseId,
     boardUrl,
-    columnId,
     labels,
     assignees,
+    matchedColumnIds,
     number,
     repository,
     repositoryShort,
@@ -919,10 +922,17 @@ async function buildBoardData() {
       projectViewUrl: projectData.projectUrl,
       statusOrder,
     });
+    const targetColumnIds = item.matchedColumnIds.length > 0 ? item.matchedColumnIds : ["others"];
 
-    const targetColumn =
-      columns.find((column) => column.id === item.columnId) || othersColumn;
-    targetColumn.items.push(item);
+    for (const columnId of targetColumnIds) {
+      const targetColumn = columns.find((column) => column.id === columnId) || othersColumn;
+
+      targetColumn.items.push({
+        ...item,
+        columnId,
+        instanceId: `${item.id}:${columnId}`,
+      });
+    }
   }
 
   const allColumns = [...columns, othersColumn].map((column) => ({

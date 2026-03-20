@@ -51,6 +51,6 @@ Example:
 - Cards link to the GitHub project view with the project item opened in the side pane.
 - Pull request cards open the pull request directly.
 - Ownership is derived from the issue assignee list exposed by the project item.
-- If an issue has multiple assignees from your configured team, the first matching username in the config wins.
+- If an issue has multiple assignees from your configured team, it is shown in each matching team column.
 - Anything with no matching configured assignee is placed in `Others`.
 - `config/team.local.json` is ignored by git so you can keep your real team mapping out of the public repo.

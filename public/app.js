@@ -149,7 +149,7 @@ function scheduleRefresh(seconds) {
 }
 
 function buildMetaText(payload) {
-  const itemCount = payload.columns.reduce((count, column) => count + column.items.length, 0);
+  const itemCount = new Set(payload.columns.flatMap((column) => column.items.map((item) => item.id))).size;
   return `${itemCount} items · refreshed ${formatTimestamp(payload.fetchedAt)} · every ${payload.refreshSeconds}s`;
 }
 
@@ -328,17 +328,27 @@ function getCardOpenUrl(item) {
   return item.boardUrl;
 }
 
+function getCardIdentity(item) {
+  return String(item.instanceId || `${item.id}:${item.columnId || "others"}`);
+}
+
+function getCardDomId(item) {
+  return getCardIdentity(item).replace(/[^a-zA-Z0-9_-]+/g, "-");
+}
+
 function renderCard(item) {
-  const titleId = `board-card-title-${item.databaseId || item.id}`;
-  const headerIconId = `board-card-header-icon-${item.databaseId || item.id}`;
-  const headerTitleId = `board-card-header-title-${item.databaseId || item.id}`;
+  const cardDomId = getCardDomId(item);
+  const titleId = `board-card-title-${cardDomId}`;
+  const headerIconId = `board-card-header-icon-${cardDomId}`;
+  const headerTitleId = `board-card-header-title-${cardDomId}`;
   const boardUrl = escapeHtml(item.boardUrl);
   const openUrl = escapeHtml(getCardOpenUrl(item));
   const kicker = item.number ? `${item.repositoryShort} #${item.number}` : item.repositoryShort;
   const pendingClass = item.pendingMove ? " issue-card--pending" : "";
+  const instanceId = escapeHtml(getCardIdentity(item));
 
   return `
-    <article class="card-base-with-sash-module__CardBaseWithSash__O46HI index-module__CardBaseWithSash__v6Jl5 board-view-column-card card-base-module__CardBase__jJ0gF issue-card${pendingClass}" role="link" tabindex="0" data-board-url="${boardUrl}" data-open-url="${openUrl}" data-item-id="${escapeHtml(item.id)}" data-column-id="${escapeHtml(item.columnId || "")}" data-status="${escapeHtml(item.status)}" aria-disabled="${item.pendingMove ? "true" : "false"}" aria-labelledby="${titleId} ${headerIconId} ${headerTitleId}">
+    <article class="card-base-with-sash-module__CardBaseWithSash__O46HI index-module__CardBaseWithSash__v6Jl5 board-view-column-card card-base-module__CardBase__jJ0gF issue-card${pendingClass}" role="link" tabindex="0" data-board-url="${boardUrl}" data-open-url="${openUrl}" data-instance-id="${instanceId}" data-item-id="${escapeHtml(item.id)}" data-column-id="${escapeHtml(item.columnId || "")}" data-status="${escapeHtml(item.status)}" aria-disabled="${item.pendingMove ? "true" : "false"}" aria-labelledby="${titleId} ${headerIconId} ${headerTitleId}">
       <div class="card-internal-content-module__Box__wLqy7">
         <div class="card-internal-content-module__Box_1__z82N2">
           <div class="card-internal-content-module__Header__fyU_V">
@@ -545,10 +555,10 @@ function compareBoardItems(left, right, statusOrder) {
   return left.title.localeCompare(right.title);
 }
 
-function findItemLocation(boardData, itemId) {
+function findItemLocation(boardData, instanceId) {
   for (let columnIndex = 0; columnIndex < boardData.columns.length; columnIndex += 1) {
     const column = boardData.columns[columnIndex];
-    const itemIndex = column.items.findIndex((item) => item.id === itemId);
+    const itemIndex = column.items.findIndex((item) => getCardIdentity(item) === instanceId);
 
     if (itemIndex !== -1) {
       return {
@@ -597,9 +607,19 @@ function getKnownUser(boardData, login, fallbackTitle = null) {
   };
 }
 
+function getMatchingColumnIdsForAssignees(assignees, teamLogins) {
+  return [
+    ...new Set(
+      assignees
+        .map((assignee) => String(assignee?.login || "").trim().toLowerCase())
+        .filter((login) => login && teamLogins.has(login)),
+    ),
+  ];
+}
+
 function applyOptimisticMove(boardData, move) {
   const nextBoard = structuredClone(boardData);
-  const sourceLocation = findItemLocation(nextBoard, move.itemId);
+  const sourceLocation = findItemLocation(nextBoard, move.instanceId);
 
   if (!sourceLocation) {
     return null;
@@ -619,11 +639,10 @@ function applyOptimisticMove(boardData, move) {
     return null;
   }
 
-  const [item] = sourceLocation.column.items.splice(sourceLocation.itemIndex, 1);
   const statusOrder = new Map(nextBoard.statusNames.map((status, index) => [status, index]));
   const targetColumnTitle = targetColumn.title;
   const teamLogins = getTeamLoginSet(nextBoard);
-  const updatedAssignees = item.assignees.filter(
+  const updatedAssignees = sourceItem.assignees.filter(
     (assignee) =>
       !teamLogins.has(assignee.login.toLowerCase()) ||
       assignee.login.toLowerCase() === move.targetColumnId.toLowerCase(),
@@ -633,18 +652,39 @@ function applyOptimisticMove(boardData, move) {
     updatedAssignees.unshift(getKnownUser(nextBoard, targetColumn.login || move.targetColumnId, targetColumnTitle));
   }
 
-  Object.assign(item, {
+  const matchedColumnIds = getMatchingColumnIdsForAssignees(updatedAssignees, teamLogins);
+  const nextColumnIds = matchedColumnIds.length > 0 ? matchedColumnIds : ["others"];
+  const baseItem = {
+    ...sourceItem,
     assignees: updatedAssignees,
-    columnId: move.targetColumnId,
+    matchedColumnIds,
     pendingMove: true,
     status: move.targetStatus,
     statusBucket: getStatusBucket(move.targetStatus),
     statusIndex: statusOrder.get(move.targetStatus) ?? Number.MAX_SAFE_INTEGER,
-  });
+  };
 
-  targetColumn.items.push(item);
-  sourceLocation.column.items.sort((left, right) => compareBoardItems(left, right, statusOrder));
-  targetColumn.items.sort((left, right) => compareBoardItems(left, right, statusOrder));
+  for (const column of nextBoard.columns) {
+    column.items = column.items.filter((item) => item.id !== move.itemId);
+  }
+
+  for (const columnId of nextColumnIds) {
+    const destinationColumn = nextBoard.columns.find((column) => column.id === columnId);
+
+    if (!destinationColumn) {
+      continue;
+    }
+
+    destinationColumn.items.push({
+      ...baseItem,
+      columnId,
+      instanceId: `${baseItem.id}:${columnId}`,
+    });
+  }
+
+  for (const column of nextBoard.columns) {
+    column.items.sort((left, right) => compareBoardItems(left, right, statusOrder));
+  }
 
   return nextBoard;
 }
@@ -944,13 +984,14 @@ function beginDrag(event, card) {
     return;
   }
 
+  const instanceId = card.dataset.instanceId;
   const itemId = card.dataset.itemId;
 
-  if (!itemId || !currentBoardData) {
+  if (!instanceId || !itemId || !currentBoardData) {
     return;
   }
 
-  const sourceLocation = findItemLocation(currentBoardData, itemId);
+  const sourceLocation = findItemLocation(currentBoardData, instanceId);
 
   if (!sourceLocation) {
     return;
@@ -962,6 +1003,7 @@ function beginDrag(event, card) {
     ghost: null,
     item: sourceLocation.item,
     itemId,
+    instanceId,
     pointerId: event.pointerId,
     sourceCard: card,
     sourceColumnId: sourceLocation.column.id,
@@ -1064,6 +1106,7 @@ function handleDragPointerUp(event) {
   performOptimisticMove({
     item: activeDrag.item,
     itemId: activeDrag.item.id,
+    instanceId: activeDrag.instanceId,
     sourceColumnId: activeDrag.sourceColumnId,
     targetColumnId: target.columnId,
     targetStatus: target.targetStatus,
@@ -1118,7 +1161,7 @@ refreshButton?.addEventListener("click", () => {
 });
 
 board.addEventListener("pointerdown", (event) => {
-  const card = event.target.closest("[data-item-id]");
+  const card = event.target.closest("[data-instance-id]");
 
   if (!card || card.getAttribute("aria-disabled") === "true") {
     return;
